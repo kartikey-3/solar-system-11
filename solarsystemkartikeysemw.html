@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced 3D Solar System - Interstellar Experience</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #000;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    /* Top Navigation / Audio Control */
+   .header-ui {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+   .title-group h1 {
+      font-size: 1.5rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #fff, #88aaff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+   .title-group p {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.6);
+      letter-spacing: 1px;
+    }
+
+   .controls-group {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+   .ui-btn {
+      background: rgba(15, 20, 35, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 30px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+   .ui-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: #00d2ff;
+      box-shadow: 0 0 15px rgba(0, 210, 255, 0.4);
+    }
+
+    /* Glassmorphism Info Panel Overlay */
+   .info-panel {
+      position: absolute;
+      bottom: 30px;
+      right: 30px;
+      width: 360px;
+      background: rgba(10, 15, 30, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 24px;
+      backdrop-filter: blur(15px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+      z-index: 10;
+      transform: translateX(420px);
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+   .info-panel.active {
+      transform: translateX(0);
+    }
+
+   .info-panel h2 {
+      font-size: 1.8rem;
+      margin-bottom: 6px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+   .info-panel.type-tag {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #00d2ff;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+   .info-panel p {
+      font-size: 0.92rem;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.8);
+      margin-bottom: 20px;
+    }
+
+   .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 16px;
+    }
+
+   .stat-item span {
+      display: block;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.5);
+      text-transform: uppercase;
+    }
+
+   .stat-item strong {
+      font-size: 0.95rem;
+      color: #fff;
+    }
+
+   .close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+   .close-btn:hover { color: #fff; }
+  </style>
+
+  <!-- Import Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <div class="header-ui">
+    <div class="title-group">
+      <h1>Solar System 3D</h1>
+      <p>Click any planet to inspect</p>
+    </div>
+    <div class="controls-group">
+      <button class="ui-btn" id="resetCamBtn">🎥 Reset View</button>
+      <button class="ui-btn" id="musicBtn">🎵 Play Interstellar Theme</button>
+    </div>
+  </div>
+
+  <div class="info-panel" id="infoPanel">
+    <button class="close-btn" id="closePanelBtn">&times;</button>
+    <span class="type-tag" id="bodyType">Star</span>
+    <h2 id="bodyTitle">The Sun</h2>
+    <p id="bodyFact">Information loading...</p>
+    <div class="stat-grid">
+      <div class="stat-item">
+        <span>Orbit Radius</span>
+        <strong id="statRadius">0 AU</strong>
+      </div>
+      <div class="stat-item">
+        <span>Orbital Period</span>
+        <strong id="statPeriod">0 Days</strong>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const spaceData = {
+      sun: { title: "The Sun", type: "Yellow Dwarf Star", radius: 7.0, orbit: 0, period: "N/A", speed: 0, color: 0xffaa00, fact: "The Sun contains 99.86% of the mass in the Solar System. Its core reaches temperatures of over 15 million °C." },
+      mercury: { title: "Mercury", type: "Terrestrial Planet", radius: 0.8, orbit: 14, period: "88 Days", speed: 0.04, color: 0x888888, fact: "Mercury is the smallest planet in our solar system. It experiences temperature extremes from -180°C at night to 430°C during the day." },
+      venus: { title: "Venus", type: "Terrestrial Planet", radius: 1.3, orbit: 22, period: "225 Days", speed: 0.015, color: 0xe3bb76, fact: "Venus rotates in the opposite direction to most planets. Its thick atmosphere triggers a runaway greenhouse effect, making it the hottest planet." },
+      earth: { title: "Earth", type: "Terrestrial Planet", radius: 1.4, orbit: 32, period: "365 Days", speed: 0.01, color: 0x2277ff, fact: "Earth is the only astronomical object known to harbor life. It features liquid water oceans and a protective atmosphere rich in nitrogen and oxygen." },
+      mars: { title: "Mars", type: "Terrestrial Planet", radius: 1.0, orbit: 42, period: "687 Days", speed: 0.008, color: 0xc1440e, fact: "Mars is home to Olympus Mons, the tallest volcano in the solar system, three times higher than Mount Everest." },
+      jupiter: { title: "Jupiter", type: "Gas Giant", radius: 3.2, orbit: 58, period: "12 Years", speed: 0.004, color: 0xd8ca9d, fact: "Jupiter is more than twice as massive as all other planets combined. Its Great Red Spot is a persistent storm larger than Earth." },
+      saturn: { title: "Saturn", type: "Gas Giant", radius: 2.6, orbit: 74, period: "29 Years", speed: 0.002, color: 0xe4d191, ring: true, fact: "Saturn possesses an extensive planetary ring system composed mainly of ice particles, rocky debris, and cosmic dust." },
+      uranus: { title: "Uranus", type: "Ice Giant", radius: 1.9, orbit: 88, period: "84 Years", speed: 0.0012, color: 0x7de3f4, fact: "Uranus orbits on its side with an axial tilt of 98 degrees, likely caused by a massive collision early in its formation." },
+      neptune: { title: "Neptune", type: "Ice Giant", radius: 1.8, orbit: 100, period: "165 Years", speed: 0.0009, color: 0x3b5998, fact: "Neptune is the most distant planet in our solar system, experiencing supersonic winds reaching speeds of up to 2,100 km/h." }
+    };
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 40, 110);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxDistance = 300;
+    controls.minDistance = 5;
+
+    const ambientLight = new THREE.AmbientLight(0x333344, 1.2);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.PointLight(0xffffff, 2.5, 300, 0.5);
+    scene.add(sunLight);
+
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 8000;
+    const starPositions = new Float32Array(starCount * 3);
+
+    for (let i = 0; i < starCount * 3; i++) {
+      starPositions[i] = (Math.random() - 0.5) * 600;
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7, transparent: true, opacity: 0.8 });
+    const starField = new THREE.Points(starGeometry, starMaterial);
+    scene.add(starField);
+
+    const planets = {};
+    const planetMeshes = [];
+
+    function createProceduralTexture(colorHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = colorHex;
+      ctx.fillRect(0, 0, 512, 256);
+
+      for (let i = 0; i < 1000; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.1})`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 256, Math.random() * 20, Math.random() * 4);
+      }
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    Object.keys(spaceData).forEach(key => {
+      const data = spaceData[key];
+      const geom = new THREE.SphereGeometry(data.radius, 32, 32);
+      let mat;
+
+      if (key === 'sun') {
+        mat = new THREE.MeshBasicMaterial({ color: data.color });
+      } else {
+        mat = new THREE.MeshStandardMaterial({
+          map: createProceduralTexture('#' + data.color.toString(16)),
+          roughness: 0.8,
+          metalness: 0.1
+        });
+      }
+
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.userData = { key: key,...data, angle: Math.random() * Math.PI * 2 };
+
+      if (key === 'sun') {
+        scene.add(mesh);
+      } else {
+        const orbitGeom = new THREE.RingGeometry(data.orbit - 0.1, data.orbit + 0.1, 128);
+        const orbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.08 });
+        const orbitRing = new THREE.Mesh(orbitGeom, orbitMat);
+        orbitRing.rotation.x = Math.PI / 2;
+        scene.add(orbitRing);
+
+        if (data.ring) {
+          const ringGeom = new THREE.RingGeometry(data.radius * 1.4, data.radius * 2.3, 64);
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0xaabbee, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+          const ringMesh = new THREE.Mesh(ringGeom, ringMat);
+          ringMesh.rotation.x = Math.PI / 2;
+          mesh.add(ringMesh);
+        }
+
+        scene.add(mesh);
+        planetMeshes.push(mesh);
+      }
+
+      planets[key] = mesh;
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let targetFocus = null;
+
+    const infoPanel = document.getElementById('infoPanel');
+    const bodyTitle = document.getElementById('bodyTitle');
+    const bodyType = document.getElementById('bodyType');
+    const bodyFact = document.getElementById('bodyFact');
+    const statRadius = document.getElementById('statRadius');
+    const statPeriod = document.getElementById('statPeriod');
+
+    window.addEventListener('click', (e) => {
+      if (e.target.closest('.header-ui') || e.target.closest('.info-panel')) return;
+
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects([planets.sun,...planetMeshes]);
+
+      if (intersects.length > 0) {
+        focusOnBody(intersects[0].object);
+      }
+    });
+
+    function focusOnBody(mesh) {
+      targetFocus = mesh;
+      const data = mesh.userData;
+
+      bodyTitle.textContent = data.title;
+      bodyType.textContent = data.type;
+      bodyFact.textContent = data.fact;
+      statRadius.textContent = data.orbit + " AU";
+      statPeriod.textContent = data.period;
+
+      infoPanel.classList.add('active');
+    }
+
+    function resetCamera() {
+      targetFocus = null;
+      infoPanel.classList.remove('active');
+      controls.target.set(0, 0, 0);
+    }
+
+    document.getElementById('resetCamBtn').addEventListener('click', resetCamera);
+    document.getElementById('closePanelBtn').addEventListener('click', () => infoPanel.classList.remove('active'));
+
+    let audioCtx = null;
+    let isPlaying = false;
+    let audioTimer = null;
+
+    const N = {
+      A2: 110.00, F2: 87.31, C3: 130.81, E3: 164.81,
+      A3: 220.00, C4: 261.63, E4: 329.63, G4: 392.00,
+      A4: 440.00, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25
+    };
+
+    const arpeggioPattern = [
+      N.E4, N.A4, N.C5, N.E5, N.E4, N.A4, N.C5, N.E5,
+      N.E4, N.G4, N.B4, N.E5, N.E4, N.G4, N.B4, N.E5,
+      N.D4 || N.E4, N.A4, N.C5, N.E5, N.D4 || N.E4, N.A4, N.C5, N.E5
+    ];
+
+    const bassPattern = [N.A2, N.F2, N.C3, N.E3];
+
+    let noteIdx = 0;
+
+    function playOrganNote(freq, isBass = false) {
+      if (!audioCtx) return;
+
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      osc1.type = isBass? 'triangle' : 'sawtooth';
+      osc2.type = 'sine';
+
+      osc1.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc2.frequency.setValueAtTime(freq * (isBass? 0.5 : 2.0), audioCtx.currentTime);
+
+      const volume = isBass? 0.25 : 0.06;
+      const duration = isBass? 1.2 : 0.3;
+
+      gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+      osc1.connect(gainNode);
+      osc2.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      osc1.start(); osc2.start();
+      osc1.stop(audioCtx.currentTime + duration);
+      osc2.stop(audioCtx.currentTime + duration);
+    }
+
+    function startMusic() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      isPlaying = true;
+      document.getElementById('musicBtn').textContent = '⏸ Pause Interstellar Theme';
+
+      audioTimer = setInterval(() => {
+        playOrganNote(arpeggioPattern[noteIdx % arpeggioPattern.length]);
+
+        if (noteIdx % 8 === 0) {
+          const bassNote = bassPattern[Math.floor(noteIdx / 8) % bassPattern.length];
+          playOrganNote(bassNote, true);
+        }
+
+        noteIdx++;
+      }, 140);
+    }
+
+    function stopMusic() {
+      isPlaying = false;
+      clearInterval(audioTimer);
+      document.getElementById('musicBtn').textContent = '🎵 Play Interstellar Theme';
+    }
+
+    document.getElementById('musicBtn').addEventListener('click', () => {
+      if (isPlaying) stopMusic(); else startMusic();
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      planets.sun.rotation.y += 0.002;
+
+      planetMeshes.forEach(mesh => {
+        const data = mesh.userData;
+        data.angle += data.speed;
+
+        mesh.position.x = Math.cos(data.angle) * data.orbit;
+        mesh.position.z = Math.sin(data.angle) * data.orbit;
+
+        mesh.rotation.y += 0.01;
+      });
+
+      if (targetFocus) {
+        const targetPos = targetFocus.position.clone();
+        const offset = new THREE.Vector3(0, targetFocus.userData.radius * 2.5, targetFocus.userData.radius * 4.5);
+
+        camera.position.lerp(targetPos.clone().add(offset), 0.05);
+        controls.target.lerp(targetPos, 0.05);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
